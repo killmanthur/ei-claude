@@ -5,7 +5,9 @@ import androidx.core.content.edit
 import java.io.File
 
 class Prefs(context: Context) {
-    private val voiceFile = File(context.applicationContext.noBackupFilesDir, "voz.txt")
+    private val resources = context.resources
+    private val filesDir = context.applicationContext.noBackupFilesDir
+    private val voiceFile get() = File(filesDir, "voz$suffix.txt")
     private val sp = context.applicationContext.getSharedPreferences("ei_claude", Context.MODE_PRIVATE)
 
     /** Se o usuário deixou a escuta ligada (usado para lembrar após reiniciar). */
@@ -17,10 +19,13 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("listen_screen_off", false)
         set(v) = sp.edit { putBoolean("listen_screen_off", v) }
 
-    /** Também ativar com "Cláudio"; vale a partir da próxima vez que a escuta for ligada. */
-    var acceptClaudio: Boolean
-        get() = sp.getBoolean("accept_claudio", false)
-        set(v) = sp.edit { putBoolean("accept_claudio", v) }
+    /** Frase de ativação; enquanto ninguém escolhe, segue o idioma do app. */
+    var phrase: Phrase
+        get() = Phrase.of(sp.getString("phrase", null) ?: resources.configuration.locales[0].language)
+        set(v) = sp.edit { putString("phrase", v.language) }
+
+    /** Cada frase tem o próprio treino de voz. O português fica sem sufixo, como nas versões antigas. */
+    private val suffix get() = phrase.let { if (it == Phrase.PT) "" else "-${it.language}" }
 
     /** Vetor da voz treinada (nunca o áudio), ou null se não houver treino. */
     var voicePrint: FloatArray?
@@ -35,12 +40,12 @@ class Prefs(context: Context) {
 
     /** Só ativar quando a voz parecer com [voicePrint]. */
     var onlyMyVoice: Boolean
-        get() = sp.getBoolean("only_my_voice", false)
-        set(v) = sp.edit { putBoolean("only_my_voice", v) }
+        get() = sp.getBoolean("only_my_voice$suffix", false)
+        set(v) = sp.edit { putBoolean("only_my_voice$suffix", v) }
 
     var voiceThreshold: Float
-        get() = sp.getFloat("voice_threshold", 0.5f)
-        set(v) = sp.edit { putFloat("voice_threshold", v) }
+        get() = sp.getFloat("voice_threshold$suffix", 0.5f)
+        set(v) = sp.edit { putFloat("voice_threshold$suffix", v) }
 
     /** Nome exato do botão de voz escolhido pelo usuário; vazio = procurar sozinho. */
     var voiceButton: String

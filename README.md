@@ -2,7 +2,7 @@
 
 **Português** · [English](README.en.md) · [Español](README.es.md)
 
-<img src="docs/icone.svg" width="112" alt="Ícone do Ei Claude: um microfone branco em fundo azul">
+<img src="docs/icone.svg" width="112" alt="Ícone do Ei Claude: um microfone claro com raios em volta, em fundo terracota">
 
 # Ei Claude
 
@@ -22,14 +22,15 @@
 </div>
 
 O **Ei Claude** é um app Android que fica ouvindo a frase de ativação e abre o **Claude Duet**, se você quiser
-já na conversa de voz. Sem o Duet instalado, ele abre o app Claude.
+já na conversa de voz. Sem o Duet instalado, ele abre o app Claude. A frase pode ser **“Ei Claude”** (português),
+**“Hey Claude”** (inglês) ou **“Oye Claude”** (espanhol).
 
 > [!NOTE]
 > Protótipo pessoal e não oficial, sem vínculo com a Anthropic. “Claude” é marca da Anthropic, PBC.
 
 ## ✨ O que ele faz
 
-- 🎙️ **Entende português do Brasil.** A detecção foi ajustada para o jeito brasileiro de dizer “Claude”.
+- 🌎 **Fala três idiomas.** Telas e frase de ativação em português, inglês e espanhol, com um detector para cada um.
 - 🔒 **Não usa internet.** O app nem pede essa permissão: o áudio da escuta não sai do celular.
 - 🗣️ **Aprende a sua voz.** Treine com 8 repetições e ele barra a maioria das outras vozes.
 - 💬 **Vai direto para a voz.** Com a acessibilidade ligada, toca no botão de voz do Duet por você.
@@ -62,6 +63,9 @@ Desligue o *Bloqueador automático* em Configurações → Segurança e privacid
 2. Toque em **Testar abertura agora** para conferir que o Duet abre.
 3. Faça uma pausa, diga **“Ei Claude”** e espere. A frase precisa vir sozinha, fora de uma conversa.
 
+O app segue o idioma do celular; no Android 13 ou mais novo, dá para mudar só o dele em Configurações → Idioma do
+app. Em **Frase de ativação** você escolhe a frase, sem depender do idioma das telas.
+
 ### Ir direto para a conversa de voz
 
 O Duet não tem um link documentado para isso, então a tela oferece dois caminhos:
@@ -80,7 +84,7 @@ Abra as informações do app Ei Claude → ⋮ → *Permitir configurações res
 ### Só com a sua voz
 
 Em **Sua voz**, toque em **Treinar minha voz** e diga “Ei Claude” 8 vezes. O app guarda só um vetor numérico,
-dentro do aparelho; o áudio não é salvo. Depois, ajuste o **Rigor** olhando a “Última voz”.
+dentro do aparelho; o áudio não é salvo. Cada frase tem o próprio treino. Depois, ajuste o **Rigor** olhando a “Última voz”.
 
 > [!WARNING]
 > Isso não é uma senha. Em áudios sintéticos de 40 locutores, o app recusou o dono em 7,5% das vezes e aceitou
@@ -91,14 +95,26 @@ dentro do aparelho; o áudio não é salvo. Depois, ajuste o **Rigor** olhando a
 ```mermaid
 flowchart LR
     A["🎙️ MicLoop<br>microfone"] --> B["SpeechGate<br>ignora silêncio"]
-    B --> C["Vosk pt-BR<br>reconhece"]
+    B --> C["Vosk<br>reconhece"]
     C --> D["PhraseMatcher<br>é a frase?"]
     D --> E["VoiceId<br>é o dono?"]
     E --> F["WakeActivity"]
     F --> G["💬 Claude Duet"]
 ```
 
-O `VoiceId` só entra depois que a voz é treinada.
+O `VoiceId` só entra depois que a voz é treinada. As formas aceitas de cada frase ficam em `Phrase.kt`.
+
+### Quanto ele acerta
+
+Medido com vozes sintéticas, que não substituem gente de verdade falando:
+
+| Frase | Chamados reconhecidos | Aberturas indevidas em outras falas |
+|---|---|---|
+| Ei Claude | 47 de 64 | 9 de 64, só com “Cláudio” e “Cláudia” |
+| Hey Claude | 49 de 56 | 9 de 946 |
+| Oye Claude | 64 de 90 | 15 de 556 |
+
+As falas usadas contra o engano são, em boa parte, parecidas com a frase de propósito, e parte delas também serviu para ajustar o espanhol.
 
 <details>
 <summary>Trocar o detector (Porcupine, por exemplo)</summary>
@@ -131,6 +147,6 @@ O código é [MIT](LICENSE): use, mude e distribua à vontade. Os componentes de
 
 | Componente | Licença |
 |---|---|
-| [Vosk](https://github.com/alphacep/vosk-api) e o modelo [`vosk-model-small-pt-0.3`](https://alphacephei.com/vosk/models) (`assets/model-pt`), da Alpha Cephei | Apache 2.0 |
+| [Vosk](https://github.com/alphacep/vosk-api) e os modelos [`small-pt-0.3`, `small-en-us-0.15` e `small-es-0.42`](https://alphacephei.com/vosk/models) (`assets/model-*`), da Alpha Cephei | Apache 2.0 |
 | `voxceleb_CAM++` (`assets/voice-id.onnx`), do [WeSpeaker](https://github.com/wenet-e2e/wespeaker), treinado com o VoxCeleb e usado sem alterações | CC BY 4.0 |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime), da Microsoft | MIT |

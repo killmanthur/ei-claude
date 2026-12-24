@@ -24,7 +24,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 
 /**
- * Serviço em primeiro plano que escuta "Ei Claude".
+ * Serviço em primeiro plano que escuta a frase de ativação.
  * Todo o estado mutável é tocado apenas na thread [control].
  */
 class ListenerService : Service() {
@@ -39,12 +39,13 @@ class ListenerService : Service() {
 
     private val gate = ListenGate()
     private var engine: WakeEngine? = null
+    private var enginePhrase: Phrase? = null
     private var mic: MicLoop? = null
 
     /** Usados só na thread do microfone; fechados depois que ela termina. */
     private var voiceId: VoiceId? = null
     private val voiceSamples = mutableListOf<FloatArray>()
-    private var started = false
+    @Volatile private var started = false
     private val recheck = Runnable { evaluate() }
 
     private val recordings = object : AudioManager.AudioRecordingCallback() {
@@ -58,11 +59,11 @@ class ListenerService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
-            startForeground(NOTIFICATION_ID, notification(Status.LOADING), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            startForeground(NOTIFICATION_ID, notification(ListenerState.status.value.takeIf { started } ?: Status.LOADING), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         } catch (e: Exception) {
             // O Android recusa serviço de microfone iniciado em segundo plano ou sem permissão.
             Log.w(TAG, "startForeground recusado", e)
-            ListenerState.error.value = "O Android não deixou iniciar a escuta. Abra o app e tente de novo."
+            ListenerState.error.value = getString(R.string.error_start)
             ListenerState.status.value = Status.ERROR
             stopSelf()
             return START_NOT_STICKY
@@ -72,15 +73,22 @@ class ListenerService : Service() {
     }
 
     private fun startOnce() {
-        if (started) return evaluate()
+        val phrase = prefs.phrase
+        if (started && phrase == enginePhrase) return evaluate()
+        // Primeira vez, ou a frase mudou: (re)carrega o detector.
+        closeMic()
+        engine?.close()
+        engine = null
         ListenerState.error.value = null
         setStatus(Status.LOADING)
         try {
-            engine = createEngine(this)
+            engine = createEngine(this, phrase)
+            enginePhrase = phrase
         } catch (e: Throwable) { // inclui UnsatisfiedLinkError da biblioteca nativa
             Log.e(TAG, "detector não carregou", e)
-            return fail("Não consegui carregar o detector: ${e.message}")
+            return fail(getString(R.string.error_detector, e.message.orEmpty()))
         }
+        if (started) return evaluate()
         started = true
         audio.registerAudioRecordingCallback(recordings, control)
         ContextCompat.registerReceiver(
@@ -103,9 +111,10 @@ class ListenerService : Service() {
         if (next == Status.LISTENING) {
             if (mic == null) {
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                    return fail("Sem permissão de microfone.")
+                    return fail(getString(R.string.error_mic_permission))
                 }
                 mic = MicLoop(
+                    this,
                     engine,
                     onPhrase = ::onPhrase,
                     onError = { control.post { fail(it) } },
@@ -179,8 +188,8 @@ class ListenerService : Service() {
             WAKE_NOTIFICATION_ID,
             Notification.Builder(this, alertChannel(this))
                 .setSmallIcon(R.drawable.ic_mic)
-                .setContentTitle("Ouvi “Ei Claude”")
-                .setContentText("Toque para abrir. Para abrir sozinho, permita a sobreposição no app.")
+                .setContentTitle(getString(R.string.heard_title, prefs.phrase.text))
+                .setContentText(getString(R.string.heard_text))
                 .setContentIntent(tap)
                 .setAutoCancel(true)
                 .build(),
@@ -208,12 +217,12 @@ class ListenerService : Service() {
     private fun notification(status: Status): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Escuta ativa", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL, getString(R.string.channel_listening), NotificationManager.IMPORTANCE_LOW),
         )
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle(status.label())
+            .setContentTitle(status.label(this))
             .setContentIntent(open)
             .setOngoing(true)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
@@ -245,7 +254,7 @@ class ListenerService : Service() {
 
         fun alertChannel(context: Context): String {
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel("alerts", "Avisos", NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel("alerts", context.getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_HIGH),
             )
             return "alerts"
         }
@@ -263,12 +272,12 @@ class ListenerService : Service() {
     }
 }
 
-fun Status.label(): String = when (this) {
-    Status.OFF -> "Desligado"
-    Status.LOADING -> "Carregando…"
-    Status.LISTENING -> "Ouvindo “Ei Claude”"
-    Status.PAUSED_OTHER_APP -> "Em pausa: outro app usa o microfone"
-    Status.PAUSED_SCREEN_OFF -> "Em pausa: tela apagada"
-    Status.PAUSED_AFTER_WAKE -> "Abrindo o Claude…"
-    Status.ERROR -> "Erro na escuta"
+fun Status.label(context: Context): String = when (this) {
+    Status.OFF -> context.getString(R.string.status_off)
+    Status.LOADING -> context.getString(R.string.status_loading)
+    Status.LISTENING -> context.getString(R.string.status_listening, Prefs(context).phrase.text)
+    Status.PAUSED_OTHER_APP -> context.getString(R.string.status_other_app)
+    Status.PAUSED_SCREEN_OFF -> context.getString(R.string.status_screen_off)
+    Status.PAUSED_AFTER_WAKE -> context.getString(R.string.status_opening)
+    Status.ERROR -> context.getString(R.string.status_error)
 }

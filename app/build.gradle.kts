@@ -11,8 +11,8 @@ android {
         applicationId = "br.app.eiclaude"
         minSdk = 31
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         // Só celulares arm64.
         ndk { abiFilters += "arm64-v8a" }
     }
@@ -27,6 +27,9 @@ android {
     }
 
     buildFeatures { compose = true }
+
+    // Lista português, inglês e espanhol em Configurações → Idioma do app (Android 13+).
+    androidResources { generateLocaleConfig = true }
 }
 
 dependencies {

@@ -2,11 +2,11 @@
 
 [Português](README.md) · [English](README.en.md) · **Español**
 
-<img src="docs/icone.svg" width="112" alt="Icono de Ei Claude: un micrófono blanco sobre fondo azul">
+<img src="docs/icone.svg" width="112" alt="Icono de Ei Claude: un micrófono claro con rayos alrededor, sobre fondo terracota">
 
 # Ei Claude
 
-**Di “Ei Claude” y empieza a conversar. Sin tocar el móvil.**
+**Di “Oye Claude” y empieza a conversar. Sin tocar el móvil.**
 
 ![Android 12+](https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7F52FF?logo=kotlin&logoColor=white)
@@ -15,7 +15,7 @@
 
 [Instalar](#-instalar) · [Usar](#-usar) · [Cómo funciona](#-cómo-funciona) · [Contribuir](#-contribuir)
 
-<img src="docs/telas.webp" width="820" alt="Tres pantallas de la app: escuchando la frase, entrenando la voz y con la voz ya entrenada">
+<img src="docs/telas.es.webp" width="820" alt="Tres pantallas de la app: escuchando la frase, entrenando la voz y con la voz ya entrenada">
 
 <sub>Pantallas generadas a partir del código de la app, con datos de ejemplo.</sub>
 
@@ -23,17 +23,14 @@
 
 **Ei Claude** (“Oye, Claude” en portugués) es una app para Android que espera la frase de activación y abre
 **Claude Duet**, directamente en la conversación de voz si quieres. Si Duet no está instalado, abre la app Claude.
+La frase puede ser **“Oye Claude”** (español), **“Ei Claude”** (portugués) o **“Hey Claude”** (inglés).
 
 > [!NOTE]
 > Prototipo personal y no oficial, sin vínculo con Anthropic. “Claude” es una marca de Anthropic, PBC.
 
-> [!IMPORTANT]
-> Las pantallas de la app están solo en portugués y el detector se ajustó a la pronunciación brasileña. Los nombres
-> de los botones aparecen aquí como en la app, con su traducción.
-
 ## ✨ Qué hace
 
-- 🎙️ **Entiende portugués de Brasil.** La detección se ajustó a la forma brasileña de decir “Claude”.
+- 🌎 **Habla tres idiomas.** Pantallas y frase de activación en español, portugués e inglés, con un detector para cada uno.
 - 🔒 **No usa internet.** La app ni siquiera pide ese permiso: el audio que escucha no sale del móvil.
 - 🗣️ **Aprende tu voz.** Entrénala con 8 repeticiones y bloquea la mayoría de las demás voces.
 - 💬 **Va directo a la voz.** Con la accesibilidad activada, toca el botón de voz de Duet por ti.
@@ -62,16 +59,19 @@ Desactiva el *Bloqueador automático* en Ajustes → Seguridad y privacidad.
 
 ## 🚀 Usar
 
-1. Completa los puntos de **Preparação** (preparación) y toca **Começar a ouvir** (empezar a escuchar).
-2. Toca **Testar abertura agora** (probar la apertura ahora) para comprobar que Duet se abre.
-3. Haz una pausa, di **“Ei Claude”** y espera. La frase tiene que ir sola, fuera de una conversación.
+1. Completa los puntos de **Preparación** y toca **Empezar a escuchar**.
+2. Toca **Probar la apertura ahora** para comprobar que Duet se abre.
+3. Haz una pausa, di **“Oye Claude”** y espera. La frase tiene que ir sola, fuera de una conversación.
+
+La app sigue el idioma del móvil; en Android 13 o posterior puedes cambiar solo el suyo en Ajustes → Idiomas de las
+aplicaciones. En **Frase de activación** eliges la frase, sin depender del idioma de las pantallas.
 
 ### Ir directo a la conversación de voz
 
 Duet no tiene un enlace documentado para esto, así que la pantalla ofrece dos opciones:
 
-- **Tocar el botón de voz (accesibilidad).** Si no encuentra el botón por sí sola, usa **Listar botões do Duet**
-  (listar los botones de Duet) y elige el nombre.
+- **Tocar el botón de voz (accesibilidad).** Si no encuentra el botón por sí sola, usa **Listar los botones de
+  Duet** y elige el nombre.
 - **Entradas públicas.** Prueba las que Duet expone y marca la que abra la voz, si existe.
 
 <details>
@@ -83,8 +83,8 @@ Abre la información de la app Ei Claude → ⋮ → *Permitir ajustes restringi
 
 ### Solo con tu voz
 
-En **Sua voz** (tu voz), toca **Treinar minha voz** (entrenar mi voz) y di “Ei Claude” 8 veces. La app guarda solo
-un vector numérico, dentro del dispositivo; el audio no se guarda. Después ajusta el **Rigor** (exigencia) mirando
+En **Tu voz**, toca **Entrenar mi voz** y di “Oye Claude” 8 veces. La app guarda solo un vector numérico, dentro del
+dispositivo; el audio no se guarda. Cada frase tiene su propio entrenamiento. Después ajusta la **Exigencia** mirando
 “Última voz”.
 
 > [!WARNING]
@@ -96,14 +96,26 @@ un vector numérico, dentro del dispositivo; el audio no se guarda. Después aju
 ```mermaid
 flowchart LR
     A["🎙️ MicLoop<br>micrófono"] --> B["SpeechGate<br>ignora el silencio"]
-    B --> C["Vosk pt-BR<br>reconoce"]
+    B --> C["Vosk<br>reconoce"]
     C --> D["PhraseMatcher<br>¿es la frase?"]
     D --> E["VoiceId<br>¿es el dueño?"]
     E --> F["WakeActivity"]
     F --> G["💬 Claude Duet"]
 ```
 
-`VoiceId` solo interviene cuando ya se ha entrenado una voz.
+`VoiceId` solo interviene cuando ya se ha entrenado una voz. Las formas aceptadas de cada frase están en `Phrase.kt`.
+
+### Cuánto acierta
+
+Medido con voces sintéticas, que no sustituyen a personas reales hablando:
+
+| Frase | Llamadas reconocidas | Aperturas indebidas con otras frases |
+|---|---|---|
+| Ei Claude | 47 de 64 | 9 de 64, solo con “Cláudio” y “Cláudia” |
+| Hey Claude | 49 de 56 | 9 de 946 |
+| Oye Claude | 64 de 90 | 15 de 556 |
+
+Muchas de las otras frases se eligieron porque se parecen a la de activación, y algunas también sirvieron para ajustar el español.
 
 <details>
 <summary>Cambiar el detector (por Porcupine, por ejemplo)</summary>
@@ -136,6 +148,6 @@ El código es [MIT](LICENSE): úsalo, cámbialo y compártelo libremente. Los co
 
 | Componente | Licencia |
 |---|---|
-| [Vosk](https://github.com/alphacep/vosk-api) y el modelo [`vosk-model-small-pt-0.3`](https://alphacephei.com/vosk/models) (`assets/model-pt`), de Alpha Cephei | Apache 2.0 |
+| [Vosk](https://github.com/alphacep/vosk-api) y los modelos [`small-pt-0.3`, `small-en-us-0.15` y `small-es-0.42`](https://alphacephei.com/vosk/models) (`assets/model-*`), de Alpha Cephei | Apache 2.0 |
 | `voxceleb_CAM++` (`assets/voice-id.onnx`), de [WeSpeaker](https://github.com/wenet-e2e/wespeaker), entrenado con VoxCeleb y usado sin cambios | CC BY 4.0 |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime), de Microsoft | MIT |

@@ -8,3 +8,4 @@ local.properties
 # Chave de assinatura pessoal: quem a tivesse poderia gerar uma "atualização" do app instalado.
 *.keystore
 *.jks
+*.apk

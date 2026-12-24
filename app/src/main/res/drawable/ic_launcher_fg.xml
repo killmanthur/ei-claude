@@ -1,2 +1,13 @@
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:drawable="@drawable/ic_mic" android:inset="30%" />
+<!-- Um microfone com raios em volta: a voz que "acende" o Claude. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="4.86" android:translateY="7.6"
+        android:scaleX=".91" android:scaleY=".91">
+        <path android:fillColor="#FFF6EC" android:pathData="M46.5,44.5a7.5,7.5 0 0 1 15,0v10a7.5,7.5 0 0 1 -15,0z" />
+        <path android:pathData="M38.50,46.50L28.50,46.50M39.68,40.57L33.40,37.97M43.04,35.54L35.97,28.47M48.07,32.18L45.47,25.90M54.00,31.00L54.00,21.00M59.93,32.18L62.53,25.90M64.96,35.54L72.03,28.47M68.32,40.57L74.60,37.97M69.50,46.50L79.50,46.50"
+            android:strokeColor="#FFF6EC" android:strokeWidth="3.6" android:strokeLineCap="round" />
+        <path android:pathData="M40.5,55a13.5,13.5 0 0 0 27,0M54,68.5v6.5"
+            android:strokeColor="#FFF6EC" android:strokeWidth="3.6" android:strokeLineCap="round" />
+    </group>
+</vector>

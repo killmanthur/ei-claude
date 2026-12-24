@@ -16,8 +16,8 @@ class BootReceiver : BroadcastReceiver() {
             3,
             Notification.Builder(context, ListenerService.alertChannel(context))
                 .setSmallIcon(R.drawable.ic_mic)
-                .setContentTitle("Voltar a ouvir “Ei Claude”?")
-                .setContentText("O celular reiniciou. Toque para religar a escuta.")
+                .setContentTitle(context.getString(R.string.boot_title, Prefs(context).phrase.text))
+                .setContentText(context.getString(R.string.boot_text))
                 .setContentIntent(PendingIntent.getActivity(context, 2, open, PendingIntent.FLAG_IMMUTABLE))
                 .setAutoCancel(true)
                 .build(),
