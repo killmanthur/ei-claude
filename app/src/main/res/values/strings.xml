@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Ei Claude</string>
+    <string name="a11y_label">Ei Claude: tocar no botão de voz</string>
+    <string name="a11y_description">Depois que você diz “Ei Claude”, toca no botão de conversa por voz do Claude Duet. Só age dentro do Duet (ou do app Claude), por alguns segundos após a ativação. Nada do que aparece na tela é guardado nem enviado, exceto os nomes dos botões quando você pede para listá-los.</string>
+</resources>
