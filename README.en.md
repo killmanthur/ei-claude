@@ -2,11 +2,11 @@
 
 [Português](README.md) · **English** · [Español](README.es.md)
 
-<img src="docs/icone.svg" width="112" alt="Ei Claude icon: a white microphone on a blue background">
+<img src="docs/icone.svg" width="112" alt="Ei Claude icon: a light microphone with rays around it on a terracotta background">
 
 # Ei Claude
 
-**Say “Ei Claude” and start talking. No need to touch your phone.**
+**Say “Hey Claude” and start talking. No need to touch your phone.**
 
 ![Android 12+](https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7F52FF?logo=kotlin&logoColor=white)
@@ -15,7 +15,7 @@
 
 [Install](#-install) · [Use](#-use) · [How it works](#-how-it-works) · [Contribute](#-contribute)
 
-<img src="docs/telas.webp" width="820" alt="Three app screens: listening for the phrase, training the voice, and with the voice already trained">
+<img src="docs/telas.en.webp" width="820" alt="Three app screens: listening for the phrase, training the voice, and with the voice already trained">
 
 <sub>Screens generated from the app's code, with sample data.</sub>
 
@@ -23,17 +23,14 @@
 
 **Ei Claude** (Portuguese for “Hey Claude”) is an Android app that listens for its wake phrase and opens
 **Claude Duet**, straight into the voice conversation if you like. Without Duet installed, it opens the Claude app.
+The phrase can be **“Hey Claude”** (English), **“Ei Claude”** (Portuguese) or **“Oye Claude”** (Spanish).
 
 > [!NOTE]
 > Personal, unofficial prototype, not affiliated with Anthropic. “Claude” is a trademark of Anthropic, PBC.
 
-> [!IMPORTANT]
-> The app's screens are in Portuguese only, and the detector was tuned for Brazilian pronunciation. Button names
-> below appear as they do in the app, with a translation.
-
 ## ✨ What it does
 
-- 🎙️ **Understands Brazilian Portuguese.** Detection was tuned for the way Brazilians say “Claude”.
+- 🌎 **Speaks three languages.** Screens and wake phrase in English, Portuguese and Spanish, with a detector for each.
 - 🔒 **Uses no internet.** The app doesn't even ask for that permission: the audio it listens to never leaves the phone.
 - 🗣️ **Learns your voice.** Train it with 8 repetitions and it blocks most other voices.
 - 💬 **Goes straight to voice.** With accessibility turned on, it taps Duet's voice button for you.
@@ -62,16 +59,19 @@ Turn off *Auto Blocker* in Settings → Security and privacy.
 
 ## 🚀 Use
 
-1. Sort out the items under **Preparação** (setup) and tap **Começar a ouvir** (start listening).
-2. Tap **Testar abertura agora** (test opening now) to check that Duet opens.
-3. Pause, say **“Ei Claude”** and wait. The phrase has to come on its own, not in the middle of a conversation.
+1. Sort out the items under **Setup** and tap **Start listening**.
+2. Tap **Test opening now** to check that Duet opens.
+3. Pause, say **“Hey Claude”** and wait. The phrase has to come on its own, not in the middle of a conversation.
+
+The app follows the phone's language; on Android 13 or newer you can change just this app's in Settings → App
+languages. Under **Wake phrase** you choose the phrase, whatever language the screens are in.
 
 ### Go straight to the voice conversation
 
 Duet has no documented link for this, so the screen offers two ways:
 
-- **Tap the voice button (accessibility).** If the button isn't found automatically, use **Listar botões do Duet**
-  (list Duet's buttons) and pick its name.
+- **Tap the voice button (accessibility).** If the button isn't found automatically, use **List Duet's buttons**
+  and pick its name.
 - **Public entry points.** Try the ones Duet exposes and select the one that opens voice, if there is one.
 
 <details>
@@ -83,9 +83,9 @@ Open the Ei Claude app info → ⋮ → *Allow restricted settings*.
 
 ### Only with your voice
 
-Under **Sua voz** (your voice), tap **Treinar minha voz** (train my voice) and say “Ei Claude” 8 times. The app
-stores only a numeric vector, on the device; the audio is not saved. Then adjust **Rigor** (strictness) while
-watching “Última voz” (last voice).
+Under **Your voice**, tap **Train my voice** and say “Hey Claude” 8 times. The app stores only a numeric vector, on
+the device; the audio is not saved. Each phrase has its own training. Then adjust **Strictness** while watching
+“Last voice”.
 
 > [!WARNING]
 > This is not a password. On synthetic audio from 40 speakers, the app rejected the owner 7.5% of the time and
@@ -96,14 +96,26 @@ watching “Última voz” (last voice).
 ```mermaid
 flowchart LR
     A["🎙️ MicLoop<br>microphone"] --> B["SpeechGate<br>skips silence"]
-    B --> C["Vosk pt-BR<br>recognizes"]
+    B --> C["Vosk<br>recognizes"]
     C --> D["PhraseMatcher<br>is it the phrase?"]
     D --> E["VoiceId<br>is it the owner?"]
     E --> F["WakeActivity"]
     F --> G["💬 Claude Duet"]
 ```
 
-`VoiceId` only takes part once a voice has been trained.
+`VoiceId` only takes part once a voice has been trained. The accepted forms of each phrase are in `Phrase.kt`.
+
+### How accurate it is
+
+Measured with synthetic voices, which don't replace real people speaking:
+
+| Phrase | Calls recognized | Wrong openings on other speech |
+|---|---|---|
+| Ei Claude | 47 of 64 | 9 of 64, only with “Cláudio” and “Cláudia” |
+| Hey Claude | 49 of 56 | 9 of 946 |
+| Oye Claude | 64 of 90 | 15 of 556 |
+
+Much of the other speech was chosen because it sounds like the phrase, and some of it was also used to tune Spanish.
 
 <details>
 <summary>Swapping the detector (for Porcupine, for example)</summary>
@@ -136,6 +148,6 @@ The code is [MIT](LICENSE): use, change and share it freely. Third-party compone
 
 | Component | License |
 |---|---|
-| [Vosk](https://github.com/alphacep/vosk-api) and the [`vosk-model-small-pt-0.3`](https://alphacephei.com/vosk/models) (`assets/model-pt`) model, by Alpha Cephei | Apache 2.0 |
+| [Vosk](https://github.com/alphacep/vosk-api) and the [`small-pt-0.3`, `small-en-us-0.15` and `small-es-0.42`](https://alphacephei.com/vosk/models) models (`assets/model-*`), by Alpha Cephei | Apache 2.0 |
 | `voxceleb_CAM++` (`assets/voice-id.onnx`), by [WeSpeaker](https://github.com/wenet-e2e/wespeaker), trained on VoxCeleb and used unmodified | CC BY 4.0 |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime), by Microsoft | MIT |

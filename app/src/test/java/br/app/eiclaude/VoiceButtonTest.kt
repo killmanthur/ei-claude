@@ -8,7 +8,8 @@ class VoiceButtonTest {
         assertEquals(2, VoiceButton.pick(listOf("Menu", "Record voice message", "Start voice chat"), ""))
         assertEquals(1, VoiceButton.pick(listOf("Gravar mensagem de voz", "Conversa por voz"), ""))
         assertEquals(1, VoiceButton.pick(listOf("Settings", "Call"), ""))
-        assertEquals(-1, VoiceButton.pick(listOf("End call", "Encerrar chamada", "Enviar", "Configurações de voz"), ""))
+        assertEquals(1, VoiceButton.pick(listOf("Grabar mensaje de voz", "Conversación por voz"), ""))
+        assertEquals(-1, VoiceButton.pick(listOf("End call", "Encerrar chamada", "Enviar", "Configurações de voz", "Finalizar llamada"), ""))
     }
 
     @Test fun `o botao escolhido manda`() {

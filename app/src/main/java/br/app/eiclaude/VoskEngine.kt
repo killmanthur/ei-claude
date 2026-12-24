@@ -4,10 +4,10 @@ import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
 
-/** Detector gratuito e offline: reconhecedor Vosk em português preso a uma lista curta de palavras. */
-class VoskEngine(modelPath: String, acceptClaudio: Boolean = false) : WakeEngine {
+/** Detector gratuito e offline: reconhecedor Vosk preso a uma lista curta de palavras. */
+class VoskEngine(modelPath: String, wake: Phrase) : WakeEngine {
     private val model = Model(modelPath)
-    private val matcher = PhraseMatcher(acceptClaudio)
+    private val matcher = PhraseMatcher(wake)
     private var recognizer = newRecognizer()
 
     /** Últimos segundos entregues ao reconhecedor, para recortar a frase e conferir a voz. */

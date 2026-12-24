@@ -1,6 +1,7 @@
 package br.app.eiclaude
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -10,6 +11,7 @@ import kotlin.math.sqrt
 
 /** Lê o microfone em uma thread própria e entrega os blocos ao detector. */
 class MicLoop(
+    private val context: Context,
     private val engine: WakeEngine,
     /** Recebe o áudio da frase, na thread do microfone; devolve true para encerrar a captura. */
     private val onPhrase: (ShortArray) -> Boolean,
@@ -33,7 +35,7 @@ class MicLoop(
 
     fun start() {
         if (record.state != AudioRecord.STATE_INITIALIZED) {
-            onError("Não consegui abrir o microfone.")
+            onError(context.getString(R.string.error_mic_open))
             return
         }
         worker = thread(name = "mic-loop") {
@@ -44,7 +46,7 @@ class MicLoop(
                 while (running) {
                     val n = record.read(chunk, 0, chunk.size)
                     if (n < 0) {
-                        if (running) onError("O microfone parou (código $n).")
+                        if (running) onError(context.getString(R.string.error_mic_stopped, n))
                         break
                     }
                     ListenerState.level.value = level(chunk, n)
@@ -53,7 +55,7 @@ class MicLoop(
                 }
             } catch (e: Exception) {
                 Log.e("MicLoop", "captura falhou", e)
-                if (running) onError(e.message ?: "Falha na captura de áudio.")
+                if (running) onError(e.message ?: context.getString(R.string.error_capture))
             } finally {
                 ListenerState.level.value = 0f
             }

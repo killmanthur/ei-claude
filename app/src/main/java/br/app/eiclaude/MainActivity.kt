@@ -32,6 +32,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -49,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -84,6 +88,7 @@ private fun Home(startRequested: Boolean, onStartHandled: () -> Unit) {
     var refresh by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
     val setup = remember(refresh) { Setup.read(context) }
+    var phrase by remember { mutableStateOf(Prefs(context).phrase) }
 
     LaunchedEffect(startRequested, setup.mic) {
         if (startRequested && setup.mic) {
@@ -98,8 +103,15 @@ private fun Home(startRequested: Boolean, onStartHandled: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text("Ei Claude", style = MaterialTheme.typography.headlineMedium)
-            ListeningCard(setup)
-            VoiceTrainingCard(setup)
+            ListeningCard(setup, phrase) {
+                phrase = it
+                Prefs(context).phrase = it
+                ListenerState.enrolling.value = null
+                ListenerState.lastVoice.value = null
+                // Se já estiver ouvindo, troca o detector na hora.
+                if (ListenerState.status.value !in listOf(Status.OFF, Status.ERROR)) ListenerService.start(context)
+            }
+            VoiceTrainingCard(setup, phrase)
             SetupCard(setup) { refresh++ }
             VoiceCard(setup)
         }
@@ -117,7 +129,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ListeningCard(setup: Setup) {
+private fun ListeningCard(setup: Setup, phrase: Phrase, onPhrase: (Phrase) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
     val status by ListenerState.status.collectAsStateWithLifecycle()
@@ -125,34 +137,36 @@ private fun ListeningCard(setup: Setup) {
     val level by ListenerState.level.collectAsStateWithLifecycle()
     val count by ListenerState.wakeCount.collectAsStateWithLifecycle()
     var screenOff by remember { mutableStateOf(prefs.listenScreenOff) }
-    var claudio by remember { mutableStateOf(prefs.acceptClaudio) }
 
-    Section(status.label()) {
+    Section(status.label(context)) {
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (status == Status.LISTENING) LinearProgressIndicator({ level }, Modifier.fillMaxWidth())
-        Text("Ativações desde que o app abriu: $count", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.wake_count, count), style = MaterialTheme.typography.bodySmall)
         if (status == Status.OFF || status == Status.ERROR) {
             Button({
                 // Depois de um erro o serviço antigo ainda existe; encerra antes de recomeçar.
                 if (status == Status.ERROR) ListenerService.stop(context)
                 ListenerService.start(context)
-            }, enabled = setup.mic) { Text("Começar a ouvir") }
-            if (!setup.mic) Text("Permita o microfone abaixo para começar.", style = MaterialTheme.typography.bodySmall)
+            }, enabled = setup.mic) { Text(stringResource(R.string.start)) }
+            if (!setup.mic) Text(stringResource(R.string.mic_first), style = MaterialTheme.typography.bodySmall)
         } else {
-            OutlinedButton({ ListenerService.stop(context) }) { Text("Parar") }
+            OutlinedButton({ ListenerService.stop(context) }) { Text(stringResource(R.string.stop)) }
         }
-        Toggle("Ouvir com a tela apagada", "Gasta mais bateria. O celular ainda pede o desbloqueio.", screenOff) {
+        Toggle(stringResource(R.string.screen_off_title), stringResource(R.string.screen_off_why), screenOff) {
             screenOff = it
             prefs.listenScreenOff = it
         }
-        Toggle(
-            "Aceitar também “Cláudio”",
-            "Ligue se ele não entender você. Vai abrir quando alguém disser esse nome. Pare e recomece a escuta para valer.",
-            claudio,
-        ) {
-            claudio = it
-            prefs.acceptClaudio = it
+        Text(stringResource(R.string.phrase_title))
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            Phrase.entries.forEachIndexed { i, option ->
+                SegmentedButton(
+                    option == phrase, { if (option != phrase) onPhrase(option) },
+                    SegmentedButtonDefaults.itemShape(i, Phrase.entries.size),
+                    icon = {},
+                ) { Text(option.text, maxLines = 1) }
+            }
         }
+        Text(stringResource(R.string.phrase_why), style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -168,77 +182,78 @@ private fun Toggle(title: String, why: String, on: Boolean, onChange: (Boolean) 
 }
 
 @Composable
-private fun VoiceTrainingCard(setup: Setup) {
+private fun VoiceTrainingCard(setup: Setup, phrase: Phrase) {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
     val status by ListenerState.status.collectAsStateWithLifecycle()
     val enrolling by ListenerState.enrolling.collectAsStateWithLifecycle()
     val enrollments by ListenerState.enrollments.collectAsStateWithLifecycle()
     val last by ListenerState.lastVoice.collectAsStateWithLifecycle()
-    var trained by remember(enrollments) { mutableStateOf(prefs.voicePrint != null) }
-    var only by remember(enrollments) { mutableStateOf(prefs.onlyMyVoice) }
-    var threshold by remember(enrollments) { mutableFloatStateOf(prefs.voiceThreshold) }
-    // Fora desta tela, "Ei Claude" precisa voltar a abrir o Duet.
+    var trained by remember(enrollments, phrase) { mutableStateOf(prefs.voicePrint != null) }
+    var only by remember(enrollments, phrase) { mutableStateOf(prefs.onlyMyVoice) }
+    var threshold by remember(enrollments, phrase) { mutableFloatStateOf(prefs.voiceThreshold) }
+    // Fora desta tela, a frase precisa voltar a abrir o Duet.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { ListenerState.enrolling.value = null }
 
-    Section("Sua voz") {
+    Section(stringResource(R.string.voice_title)) {
         val done = enrolling
         if (done != null) {
             Text(
-                if (status == Status.LISTENING) "Diga “Ei Claude” (${done + 1} de ${VoicePrint.SAMPLES})" else status.label(),
+                if (status == Status.LISTENING)
+                    stringResource(R.string.voice_say_n, phrase.text, done + 1, VoicePrint.SAMPLES)
+                else status.label(context),
                 style = MaterialTheme.typography.titleLarge,
             )
             LinearProgressIndicator({ done / VoicePrint.SAMPLES.toFloat() }, Modifier.fillMaxWidth())
             Text(
-                "Só você falando, em um lugar silencioso. Espere o número mudar antes de repetir. " +
-                    "Varie: perto, com o braço esticado e com o celular na mesa.",
+                stringResource(R.string.voice_tips),
                 style = MaterialTheme.typography.bodySmall,
             )
-            OutlinedButton({ ListenerState.enrolling.value = null }) { Text("Cancelar treino") }
+            OutlinedButton({ ListenerState.enrolling.value = null }) { Text(stringResource(R.string.voice_cancel)) }
             return@Section
         }
         if (trained) {
-            Toggle("Só abrir com a minha voz", "Barra a maioria das outras vozes, mas não é uma senha.", only) {
+            Toggle(stringResource(R.string.voice_only_title), stringResource(R.string.voice_only_why), only) {
                 only = it
                 prefs.onlyMyVoice = it
             }
             if (only) {
-                Text("Rigor: ${percent(threshold)} de semelhança")
+                Text(stringResource(R.string.voice_threshold, percent(threshold)))
                 Slider(
                     threshold, { threshold = it },
                     valueRange = VoicePrint.MIN_THRESHOLD..VoicePrint.MAX_THRESHOLD,
                     onValueChangeFinished = { prefs.voiceThreshold = threshold },
                 )
                 Text(
-                    last?.let { (score, ok) -> "Última voz: ${percent(score)} (${if (ok) "aceita" else "recusada"})" }
-                        ?: "Diga “Ei Claude” para ver a semelhança aqui.",
+                    last?.let { (score, ok) -> stringResource(if (ok) R.string.voice_last_ok else R.string.voice_last_no, percent(score)) }
+                        ?: stringResource(R.string.voice_last_none, phrase.text),
                 )
                 Text(
-                    "Se ele recusar você, diminua. Se aceitar outras pessoas, aumente.",
+                    stringResource(R.string.voice_adjust),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         } else {
-            Text("Diga “Ei Claude” ${VoicePrint.SAMPLES} vezes para o app abrir só com a sua voz. Fica tudo no celular.")
+            Text(stringResource(R.string.voice_intro, phrase.text, VoicePrint.SAMPLES))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button({
                 ListenerState.enrolling.value = 0
                 if (status == Status.ERROR) ListenerService.stop(context)
                 if (status == Status.OFF || status == Status.ERROR) ListenerService.start(context)
-            }, enabled = setup.mic) { Text(if (trained) "Treinar de novo" else "Treinar minha voz") }
+            }, enabled = setup.mic) { Text(if (trained) stringResource(R.string.voice_retrain) else stringResource(R.string.voice_train)) }
             if (trained) {
                 TextButton({
                     prefs.voicePrint = null
                     prefs.onlyMyVoice = false
                     trained = false
-                }) { Text("Apagar minha voz") }
+                }) { Text(stringResource(R.string.voice_delete)) }
             }
         }
     }
 }
 
-private fun percent(value: Float) = "${(value * 100).roundToInt().coerceAtLeast(0)}%"
+private fun percent(value: Float) = (value * 100).roundToInt().coerceAtLeast(0)
 
 @SuppressLint("BatteryLife") // App pessoal: a escuta contínua é a função dele.
 @Composable
@@ -247,22 +262,22 @@ private fun SetupCard(setup: Setup, onChanged: () -> Unit) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onChanged() }
     val pkg = Uri.parse("package:${context.packageName}")
 
-    Section("Preparação") {
-        Step("Microfone", "Para ouvir a frase. O áudio não sai do celular.", setup.mic) {
+    Section(stringResource(R.string.setup_title)) {
+        Step(stringResource(R.string.setup_mic), stringResource(R.string.setup_mic_why), setup.mic) {
             ask.launch(Manifest.permission.RECORD_AUDIO)
         }
-        Step("Notificações", "Mostra quando a escuta está ligada.", setup.notifications) {
+        Step(stringResource(R.string.setup_notifications), stringResource(R.string.setup_notifications_why), setup.notifications) {
             ask.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        Step("Sobrepor a outros apps", "Sem isso o Android não deixa abrir o Duet sozinho.", setup.overlay) {
+        Step(stringResource(R.string.setup_overlay), stringResource(R.string.setup_overlay_why), setup.overlay) {
             context.open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg))
         }
-        Step("Bateria sem restrição", "Evita que o celular encerre a escuta.", setup.battery) {
+        Step(stringResource(R.string.setup_battery), stringResource(R.string.setup_battery_why), setup.battery) {
             context.open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg))
         }
         Step(
             "Claude Duet",
-            if (setup.target == DuetLauncher.CLAUDE) "Duet não encontrado; vou abrir o app Claude." else "Precisa estar instalado e com login.",
+            if (setup.target == DuetLauncher.CLAUDE) stringResource(R.string.setup_duet_missing) else stringResource(R.string.setup_duet_why),
             setup.target == DuetLauncher.DUET,
         ) {
             context.open(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${DuetLauncher.DUET}")))
@@ -277,8 +292,8 @@ private fun Step(title: String, why: String, done: Boolean, onClick: () -> Unit)
             Text(title)
             Text(why, style = MaterialTheme.typography.bodySmall)
         }
-        if (done) Text("Pronto", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(12.dp))
-        else TextButton(onClick) { Text("Resolver") }
+        if (done) Text(stringResource(R.string.done), color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(12.dp))
+        else TextButton(onClick) { Text(stringResource(R.string.fix)) }
     }
 }
 
@@ -291,31 +306,31 @@ private fun VoiceCard(setup: Setup) {
     var chosenEntry by remember { mutableStateOf(prefs.entryUri) }
     var entries by remember { mutableStateOf<List<Entry>?>(null) }
 
-    Section("Direto na conversa de voz") {
+    Section(stringResource(R.string.direct_title)) {
         Button({ context.startActivity(Intent(context, WakeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
-            Text("Testar abertura agora")
+            Text(stringResource(R.string.direct_test))
         }
 
-        Text("Opção 1: tocar no botão de voz do Duet", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.direct_option1), style = MaterialTheme.typography.titleSmall)
         Step(
-            "Acessibilidade (opcional)",
-            "Deixa este app tocar no botão de voz por você. O Android avisa que ele pode ler a tela; ele só age dentro do Duet.",
+            stringResource(R.string.a11y_step),
+            stringResource(R.string.a11y_step_why),
             setup.accessibility,
         ) { context.open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         if (setup.accessibility) {
             Text(
-                "Se ele não achar o botão sozinho, liste os botões: o Duet abre por 5 segundos e depois você volta aqui para escolher.",
+                stringResource(R.string.buttons_help),
                 style = MaterialTheme.typography.bodySmall,
             )
             OutlinedButton({
                 if (VoiceButtonService.listButtons()) DuetLauncher.open(context)
-                else Toast.makeText(context, "Desligue e ligue a acessibilidade de novo.", Toast.LENGTH_LONG).show()
-            }) { Text("Listar botões do Duet") }
+                else Toast.makeText(context, R.string.buttons_restart, Toast.LENGTH_LONG).show()
+            }) { Text(stringResource(R.string.buttons_list)) }
             val labels = (buttons.orEmpty() + chosenButton).filter { it.isNotEmpty() }.distinct()
-            if (buttons?.isEmpty() == true) Text("Nenhum botão com nome encontrado.")
+            if (buttons?.isEmpty() == true) Text(stringResource(R.string.buttons_none))
             if (labels.isNotEmpty()) {
                 (listOf("") + labels).forEach { label ->
-                    Choice(label.ifEmpty { "Procurar sozinho" }, label == chosenButton) {
+                    Choice(label.ifEmpty { stringResource(R.string.buttons_auto) }, label == chosenButton) {
                         chosenButton = label
                         prefs.voiceButton = label
                     }
@@ -323,16 +338,16 @@ private fun VoiceCard(setup: Setup) {
             }
         }
 
-        Text("Opção 2: entradas públicas do Duet", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.direct_option2), style = MaterialTheme.typography.titleSmall)
         Text(
-            "Não há link oficial para a conversa de voz. Teste cada entrada e marque a que abrir a voz, se houver.",
+            stringResource(R.string.entries_why),
             style = MaterialTheme.typography.bodySmall,
         )
         if (entries == null) {
-            OutlinedButton({ entries = DuetLauncher.entries(context) }, enabled = setup.target != null) { Text("Procurar entradas") }
+            OutlinedButton({ entries = DuetLauncher.entries(context) }, enabled = setup.target != null) { Text(stringResource(R.string.entries_find)) }
         }
         entries?.let { list ->
-            Choice("Abrir normalmente", chosenEntry.isEmpty()) { chosenEntry = ""; prefs.entryUri = "" }
+            Choice(stringResource(R.string.entries_normal), chosenEntry.isEmpty()) { chosenEntry = ""; prefs.entryUri = "" }
             list.forEach { entry ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Choice(entry.name, chosenEntry == entry.uri, Modifier.weight(1f)) {
@@ -341,9 +356,9 @@ private fun VoiceCard(setup: Setup) {
                     }
                     TextButton({
                         if (!DuetLauncher.start(context, entry.uri)) {
-                            Toast.makeText(context, "O Duet recusou esta entrada.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, R.string.entries_refused, Toast.LENGTH_SHORT).show()
                         }
-                    }) { Text("Testar") }
+                    }) { Text(stringResource(R.string.entries_test)) }
                 }
             }
         }
@@ -360,7 +375,7 @@ private fun Choice(label: String, selected: Boolean, modifier: Modifier = Modifi
 
 private fun Context.open(intent: Intent) {
     runCatching { startActivity(intent) }
-        .onFailure { Toast.makeText(this, "Não consegui abrir essa tela.", Toast.LENGTH_SHORT).show() }
+        .onFailure { Toast.makeText(this, R.string.open_failed, Toast.LENGTH_SHORT).show() }
 }
 
 /** O que já está pronto no aparelho. */
